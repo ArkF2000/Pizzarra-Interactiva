@@ -1,0 +1,59 @@
+body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #f0f0f0;
+    margin: 0;
+    min-height: 100vh;
+}
+
+.pizarra-container {
+    background-color: white;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.toolbar {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.toolbar label {
+    font-weight: bold;
+}
+
+.toolbar button {
+    padding: 8px 15px;
+    border: none;
+    background-color: #007bff;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+.toolbar button:hover {
+    background-color: #0056b3;
+}
+
+#pizarra {
+    border: 1px solid #ccc;
+    background-color: #fff;
+    cursor: crosshair;
+    touch-action: none; /* Evita el scroll y zoom en dispositivos táctiles */
+}
+
+.color-picker, .line-width {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}

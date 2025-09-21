@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pizarra Interactiva</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<style>
+    body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: #f0f0f0;
+    margin: 0;
+    min-height: 100vh;
+}
+
+.pizarra-container {
+    background-color: white;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.toolbar {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.toolbar label {
+    font-weight: bold;
+}
+
+.toolbar button {
+    padding: 8px 15px;
+    border: none;
+    background-color: #007bff;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s ease;
+}
+
+.toolbar button:hover {
+    background-color: #0056b3;
+}
+
+#pizarra {
+    border: 1px solid #ccc;
+    background-color: #fff;
+    cursor: crosshair;
+    touch-action: none; /* Evita el scroll y zoom en dispositivos táctiles */
+}
+
+.color-picker, .line-width {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+</style>
+<body>
+
+    <div class="pizarra-container">
+        <h1>Pizarra Interactiva</h1>
+
+        <div class="toolbar">
+            <div class="color-picker">
+                <label for="color">Color:</label>
+                <input type="color" id="color" value="#000000">
+            </div>
+
+            <div class="line-width">
+                <label for="lineWidth">Grosor:</label>
+                <input type="range" id="lineWidth" min="1" max="50" value="5">
+            </div>
+
+            <button id="erase-btn">Borrar Todo</button>
+            <button id="save-btn">Guardar</button>
+            <button id="undo-btn">Deshacer</button>
+            <button id="redo-btn">Rehacer</button>
+
+            <div class="shape-buttons">
+                <button id="draw-btn">Dibujar</button>
+                <button id="circle-btn">Círculo</button>
+                <button id="rect-btn">Rectángulo</button>
+            </div>
+        </div>
+
+        <canvas id="pizarra"></canvas>
+    </div>
+
+    <script>
+const pizarra = document.getElementById('pizarra');
+const ctx = pizarra.getContext('2d');
+
+const colorPicker = document.getElementById('color');
+const lineWidthInput = document.getElementById('lineWidth');
+const eraseBtn = document.getElementById('erase-btn');
+const saveBtn = document.getElementById('save-btn');
+const undoBtn = document.getElementById('undo-btn');
+const redoBtn = document.getElementById('redo-btn');
+const drawBtn = document.getElementById('draw-btn');
+const circleBtn = document.getElementById('circle-btn');
+const rectBtn = document.getElementById('rect-btn');
+
+let isDrawing = false;
+let lastX = 0;
+let lastY = 0;
+
+let history = [];
+let historyIndex = -1;
+
+let currentTool = 'draw';
+let startShapeX, startShapeY;
+
+// Ajustar el tamaño del canvas y guardar el estado inicial
+window.addEventListener('load', () => {
+    pizarra.width = window.innerWidth * 0.8;
+    pizarra.height = window.innerHeight * 0.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    drawBackground(); // Dibuja el fondo blanco al inicio
+    saveState();
+});
+
+// Eventos de mouse para dibujar y previsualizar
+pizarra.addEventListener('mousedown', startAction);
+pizarra.addEventListener('mouseup', stopAction);
+pizarra.addEventListener('mouseout', stopAction);
+pizarra.addEventListener('mousemove', handleMove);
+
+// Eventos táctiles para dispositivos móviles
+pizarra.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const touch = e.touches[0];
+    startAction(touch);
+});
+pizarra.addEventListener('touchend', stopAction);
+pizarra.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const touch = e.touches[0];
+    handleMove(touch);
+});
+
+function drawBackground() {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, pizarra.width, pizarra.height);
+}
+
+function startAction(e) {
+    isDrawing = true;
+    lastX = e.offsetX || e.clientX - pizarra.getBoundingClientRect().left;
+    lastY = e.offsetY || e.clientY - pizarra.getBoundingClientRect().top;
+    
+    if (currentTool !== 'draw') {
+        startShapeX = lastX;
+        startShapeY = lastY;
+    }
+}
+
+function stopAction() {
+    if (!isDrawing) return;
+    
+    if (currentTool !== 'draw') {
+        drawShape(lastX, lastY); // Dibuja la forma final
+    }
+    
+    isDrawing = false;
+    saveState();
+}
+
+function handleMove(e) {
+    if (!isDrawing) return;
+    
+    const x = e.offsetX || e.clientX - pizarra.getBoundingClientRect().left;
+    const y = e.offsetY || e.clientY - pizarra.getBoundingClientRect().top;
+
+    if (currentTool === 'draw') {
+        draw(x, y);
+    } else {
+        restoreState(historyIndex, true);
+        drawShape(x, y);
+    }
+    
+    lastX = x;
+    lastY = y;
+}
+
+function draw(x, y) {
+    ctx.strokeStyle = colorPicker.value;
+    ctx.lineWidth = lineWidthInput.value;
+    
+    ctx.beginPath();
+    ctx.moveTo(lastX, lastY);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+}
+
+function drawShape(endX, endY) {
+    ctx.strokeStyle = colorPicker.value;
+    ctx.lineWidth = lineWidthInput.value;
+    
+    ctx.beginPath();
+    if (currentTool === 'circle') {
+        const radius = Math.sqrt(Math.pow(endX - startShapeX, 2) + Math.pow(endY - startShapeY, 2));
+        ctx.arc(startShapeX, startShapeY, radius, 0, 2 * Math.PI);
+    } else if (currentTool === 'rect') {
+        const width = endX - startShapeX;
+        const height = endY - startShapeY;
+        ctx.rect(startShapeX, startShapeY, width, height);
+    }
+    
+    ctx.stroke();
+}
+
+// Funcionalidad de deshacer y rehacer
+function saveState() {
+    if (historyIndex < history.length - 1) {
+        history = history.slice(0, historyIndex + 1);
+    }
+    const dataURL = pizarra.toDataURL();
+    history.push(dataURL);
+    historyIndex = history.length - 1;
+    updateButtons();
+}
+
+function restoreState(index, isTemporary = false) {
+    const img = new Image();
+    img.onload = () => {
+        ctx.clearRect(0, 0, pizarra.width, pizarra.height);
+        drawBackground(); // Dibuja el fondo antes de restaurar la imagen
+        ctx.drawImage(img, 0, 0);
+        if (!isTemporary) {
+            updateButtons();
+        }
+    };
+    img.src = history[index];
+}
+
+undoBtn.addEventListener('click', () => {
+    if (historyIndex > 0) {
+        historyIndex--;
+        restoreState(historyIndex);
+    }
+});
+
+redoBtn.addEventListener('click', () => {
+    if (historyIndex < history.length - 1) {
+        historyIndex++;
+        restoreState(historyIndex);
+    }
+});
+
+// Atajos de teclado: Ctrl+Z para deshacer y Ctrl+Y para rehacer
+document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'z') {
+        e.preventDefault();
+        undoBtn.click();
+    }
+    if (e.ctrlKey && e.key === 'y') {
+        e.preventDefault();
+        redoBtn.click();
+    }
+});
+
+function updateButtons() {
+    undoBtn.disabled = historyIndex <= 0;
+    redoBtn.disabled = historyIndex >= history.length - 1;
+}
+
+// Botones de herramientas
+eraseBtn.addEventListener('click', () => {
+    ctx.clearRect(0, 0, pizarra.width, pizarra.height);
+    drawBackground(); // Dibuja el fondo después de borrar
+    saveState();
+});
+
+saveBtn.addEventListener('click', () => {
+    const dataURL = pizarra.toDataURL('image/png');
+    const link = document.createElement('a');
+    link.href = dataURL;
+    link.download = 'mi-dibujo.png';
+    link.click();
+});
+
+drawBtn.addEventListener('click', () => {
+    currentTool = 'draw';
+});
+
+circleBtn.addEventListener('click', () => {
+    currentTool = 'circle';
+});
+
+rectBtn.addEventListener('click', () => {
+    currentTool = 'rect';
+});
+
+    </script>
+</body>
+</html>
